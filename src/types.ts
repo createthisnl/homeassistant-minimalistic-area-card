@@ -4,14 +4,12 @@ import {
   HomeAssistant,
   LovelaceCard,
   LovelaceCardConfig,
-  LovelaceCardEditor,
   EntitiesCardEntityConfig,
   STATES_OFF as STATES_OFF_HELPER,
 } from '@dermotduffy/custom-card-helpers';
 import { name } from '../package.json';
 declare global {
   interface HTMLElementTagNameMap {
-    'minimalistic-area-card-editor': LovelaceCardEditor;
     'hui-error-card': LovelaceCard;
   }
 }
@@ -50,6 +48,8 @@ export interface MinimalisticAreaCardConfig extends LovelaceCardConfig {
   shadow?: boolean;
   state_color?: boolean;
   darken_image?: boolean;
+  compact?: boolean;
+  force_dialog?: boolean;
   align?: AlignmentConfig;
   style?: StyleOptions;
   grid_options?: LovelaceCardGridOptions;
@@ -68,10 +68,12 @@ export interface StyleOptions {
 }
 
 export interface LovelaceCardGridOptions {
-  rows: number;
-  columns: number;
+  rows?: number | 'auto';
+  columns?: number | 'full';
   min_rows?: number;
   min_columns?: number;
+  max_rows?: number;
+  max_columns?: number;
 }
 
 export interface HomeAssistantArea {

@@ -1,13 +1,72 @@
-resources:
-  - url: http://127.0.0.1:6000/minimalistic-area-card.js
-    type: module
+title: Card examples
 views:
-  - cards:
-      - type: custom:minimalistic-area-card
-        title: 'Kitchen'
-        image: 'https://demo.home-assistant.io/stub_config/kitchen.png'
-        tap_action:
-          action: navigate
-          navigation_path: /test
-        entities:
-          - entity: sun.sun
+  - title: Sections
+    path: sections
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Compact height
+          - type: custom:better-minimalistic-area-card
+            title: Living room
+            compact: true
+            icon: mdi:sofa
+            show_area_icon: true
+            entities: &demo_entities
+              - sensor.card_demo_temperature
+              - sensor.card_demo_humidity
+              - input_boolean.card_demo_ceiling
+              - input_boolean.card_demo_reading
+              - binary_sensor.card_demo_door
+          - type: custom:better-minimalistic-area-card
+            title: Title only
+            compact: true
+            entities: []
+      - type: grid
+        cards:
+          - type: heading
+            heading: Adjustable height
+          - type: custom:better-minimalistic-area-card
+            title: Living room
+            compact: false
+            grid_options:
+              columns: 12
+              rows: 3
+            entities: *demo_entities
+          - type: custom:better-minimalistic-area-card
+            title: Narrow card
+            compact: true
+            grid_options:
+              columns: 6
+              rows: auto
+            entities: *demo_entities
+      - type: grid
+        cards:
+          - type: heading
+            heading: Test controls
+          - type: entities
+            entities:
+              - input_number.card_demo_temperature
+              - input_number.card_demo_humidity
+              - input_boolean.card_demo_ceiling
+              - input_boolean.card_demo_reading
+              - input_boolean.card_demo_door
+          - type: markdown
+            content: >-
+              This example dashboard is defined in YAML. To test the visual editor,
+              create a new dashboard in Settings → Dashboards, add a Sections view,
+              and add Better minimalistic area card from the card picker.
+  - title: Masonry
+    path: masonry
+    type: masonry
+    cards:
+      - type: custom:better-minimalistic-area-card
+        title: Compact in Masonry
+        compact: true
+        entities: *demo_entities
+      - type: custom:better-minimalistic-area-card
+        title: Roomy in Masonry
+        compact: false
+        entities: *demo_entities

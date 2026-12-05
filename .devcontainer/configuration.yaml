@@ -1,7 +1,69 @@
+homeassistant:
+  name: Area Card Development
+
 default_config:
-lovelace:
-  mode: yaml
-  resources:
-    - url: http://127.0.0.1:6000/better-minimalistic-area-card.js
-      type: module
+
 demo:
+
+# Keep the normal dashboard in storage mode so cards can be edited in the UI.
+# Only this resource list and the example dashboard are managed in YAML.
+lovelace:
+  resource_mode: yaml
+  resources:
+    - url: /local/area-card/dev-loader.js?v=1
+      type: module
+  dashboards:
+    card-examples:
+      mode: yaml
+      title: Card examples
+      icon: mdi:view-dashboard-variant
+      show_in_sidebar: true
+      filename: card-examples.yaml
+
+input_boolean:
+  card_demo_ceiling:
+    name: Demo ceiling light
+    icon: mdi:ceiling-light
+    initial: true
+  card_demo_reading:
+    name: Demo reading light
+    icon: mdi:floor-lamp
+  card_demo_door:
+    name: Demo door
+    icon: mdi:door
+
+input_number:
+  card_demo_temperature:
+    name: Demo temperature control
+    min: 5
+    max: 35
+    initial: 21.4
+    step: 0.1
+    unit_of_measurement: '°C'
+  card_demo_humidity:
+    name: Demo humidity control
+    min: 0
+    max: 100
+    initial: 54
+    step: 1
+    unit_of_measurement: '%'
+
+template:
+  - sensor:
+      - name: Card demo temperature
+        unique_id: card_demo_temperature
+        state: "{{ states('input_number.card_demo_temperature') }}"
+        device_class: temperature
+        state_class: measurement
+        unit_of_measurement: '°C'
+      - name: Card demo humidity
+        unique_id: card_demo_humidity
+        state: "{{ states('input_number.card_demo_humidity') }}"
+        device_class: humidity
+        state_class: measurement
+        unit_of_measurement: '%'
+  - binary_sensor:
+      - name: Card demo door
+        unique_id: card_demo_door
+        device_class: door
+        state: "{{ is_state('input_boolean.card_demo_door', 'on') }}"

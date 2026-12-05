@@ -1,0 +1,56 @@
+name: better-minimalistic-area-card-dev
+
+services:
+  card-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    init: true
+    working_dir: /workspace
+    command: sh .devcontainer/start-dev.sh
+    volumes:
+      - ..:/workspace:cached
+      - node_modules:/workspace/node_modules
+      - card_dist:/workspace/dist
+    ports:
+      - '127.0.0.1:6001:6001'
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:6001/dev-manifest.json', { cache: 'no-store' }).then(r => r.json()).then(m => fetch(new URL(m.file, 'http://127.0.0.1:6001/'))).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      start_period: 120s
+      retries: 12
+
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:2026.12.0
+    environment:
+      TZ: Europe/Amsterdam
+    depends_on:
+      card-dev:
+        condition: service_healthy
+    volumes:
+      - ha_config:/config
+      - ./configuration.yaml:/config/configuration.yaml:ro
+      - ./ui-lovelace.yaml:/config/card-examples.yaml:ro
+      - card_dist:/config/www/area-card:ro
+    ports:
+      - '127.0.0.1:9123:8123'
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8123/', timeout=5)"
+      interval: 10s
+      timeout: 10s
+      start_period: 120s
+      retries: 12
+
+volumes:
+  node_modules:
+  card_dist:
+  ha_config:

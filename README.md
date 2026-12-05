@@ -46,7 +46,97 @@ This is a fork of [junalmeida/homeassistant-minimalistic-area-card](https://gith
 
 - replace type from `custom:minimalistic-area-card` by `custom:better-minimalistic-area-card`.
 
+## Development environment
+
+The bundled Compose environment runs a Node.js 24 development container and a
+separate Home Assistant 2026.12.0 instance. It uses demo entities and its own
+persistent configuration. Ports are bound to your local machine only.
+
+Start your Docker runtime first. On macOS you can use Docker Desktop or Colima
+(`colima start`). From a local terminal in this repository, run:
+
+```sh
+npm run dev:up
+```
+
+Open <http://localhost:9123> and create a local test account on first use. Skip
+adding real devices. The **Card examples** sidebar entry contains Sections and
+Masonry examples, compact and roomy cards, and controls for the example sensors.
+
+To test the visual editor, create a new dashboard under **Settings → Dashboards**,
+add a Sections view, and select **Better minimalistic area card** in the card
+picker. The bundled examples are a separate YAML dashboard; use the new dashboard
+for editing cards, changing their size, and testing saved configurations. For
+automatic area discovery, create a test area and assign some demo entities to it.
+
+Source changes rebuild the development bundle automatically, including source
+maps. Home Assistant serves a development loader from the shared build volume at
+`/local/area-card/dev-loader.js?v=1`. On every page reload, it fetches a fresh
+manifest and loads the current bundle using a content-hashed filename. Reload
+the page after a build; regular reloads pick up the latest version automatically.
+The development server is also available at <http://localhost:6001>.
+
+For VS Code, install the **Dev Containers** extension and choose **Dev Containers:
+Reopen in Container**. It starts the same services. Dependencies and generated
+bundles use Docker volumes, keeping container dependencies separate from any
+macOS dependencies. The Edge launch configuration points at the local examples.
+
+Useful commands, run from a local terminal:
+
+| Command               | Purpose                                                                                        |
+| --------------------- | ---------------------------------------------------------------------------------------------- |
+| `npm run dev:restart` | Restart the services after changing the HA configuration or build configuration                |
+| `npm run dev:status`  | Show container status                                                                          |
+| `npm run dev:logs`    | Follow the logs; stop following with Ctrl+C                                                    |
+| `npm run dev:check`   | Run formatting, lint, type checks, tests and HA configuration validation inside the containers |
+| `npm run dev:build`   | Verify and build a minified production bundle in the container, then copy it to local `dist/`  |
+| `npm run dev:down`    | Stop and remove the containers while preserving test accounts and dashboards                   |
+
+After testing, `npm run dev:build` produces
+`dist/better-minimalistic-area-card.js` for manual installation or a release. This
+command does not deploy to another Home Assistant instance. The container's build
+volume is separate from the local `dist/` directory; use this command to export it.
+
+Without Docker, Node.js 24 or newer can run `yarn install --frozen-lockfile`,
+`npm start`, `npm run check` and `npm run build`. The development server then runs
+on port 6001, and a separate Home Assistant installation is needed for UI testing.
+
 ## Options
+
+### Visual editor and Sections dashboards
+
+Add **Better minimalistic area card** from the dashboard card picker. In the visual
+editor you can select an area, set the title and background, change appearance and
+alignment, and configure tap, hold and double-tap actions.
+
+Entities from the selected area are shown automatically. Turn off automatic entity
+selection to add, remove and reorder entities with the picker. Expand an entity to
+set its position (sensors, buttons or title), icon, state display and actions.
+
+A new card saves only the selected area. Its title, background image and entities
+follow that area automatically, so changing the area does not leave the previous
+area's title or entity list behind. Set a custom title to override the area name;
+clear the title field to use the area name again. Default appearance values are
+omitted when saving changes in the visual editor. A minimal configuration is:
+
+```yaml
+type: custom:better-minimalistic-area-card
+area: living_room
+```
+
+On a **Sections** dashboard, use Home Assistant's **Layout** tab to change the card's
+width and height. The card defaults to 6 of 12 columns and a height that follows
+its content. Use the native **Fit height to content** option to switch between
+automatic and fixed height. The card editor does not duplicate this setting.
+Sensor and button rows wrap at narrower widths; content scrolls inside the card
+if a fixed height is too small.
+Home Assistant stores your size in `grid_options`. Masonry dashboards continue to
+use `getCardSize()`.
+
+Existing YAML configurations remain supported. Templates and advanced `state`
+rules can still be edited in Home Assistant's code editor and are preserved when
+changing other fields in the visual editor. Template-valued fields are omitted
+from controls that would otherwise replace them with a fixed value.
 
 For entity options, see <https://www.home-assistant.io/dashboards/entities/#options-for-entities>.
 

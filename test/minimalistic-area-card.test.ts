@@ -133,12 +133,34 @@ describe('Card test', () => {
     expect(card.getCardSize()).toBe(3);
   });
 
-  test('verify layout options', () => {
-    const options = card.getLayoutOptions();
-    expect(options.columns).toBe(1);
-    expect(options.min_rows).toBe(1);
-    expect(options.rows).toBe(3);
-    expect(options.min_columns).toBe(1);
+  test('advertises a resizable half-width card to the Sections layout', () => {
+    expect(card.getGridOptions()).toEqual({ columns: 6, rows: 'auto', min_columns: 3, min_rows: 1 });
+  });
+
+  test('offers a fixed-height layout when compact mode is disabled', () => {
+    const spacious = new MinimalisticAreaCard();
+    spacious.setConfig({ ...config, compact: false });
+    expect(spacious.getGridOptions()).toEqual({ columns: 6, rows: 3, min_columns: 3, min_rows: 2 });
+  });
+
+  test('preserves user layout overrides when setting configuration', () => {
+    const resized = new MinimalisticAreaCard();
+    resized.setConfig({ ...config, grid_options: { columns: 12, rows: 4 } });
+    expect(resized.config.grid_options).toEqual({ columns: 12, rows: 4 });
+    expect(resized.getGridOptions().columns).toBe(6);
+  });
+
+  test('creates a card picker preview without any configured areas or entities', () => {
+    const stub = MinimalisticAreaCard.getStubConfig({ areas: {}, entities: {}, devices: {} } as HomeAssistantExt);
+    expect(stub).toEqual({});
+  });
+
+  test('starts with only an area instead of freezing its name and entities in YAML', () => {
+    const stub = MinimalisticAreaCard.getStubConfig({
+      areas: { kitchen: { area_id: 'kitchen', name: 'Kitchen', picture: '/kitchen.jpg' } },
+      entities: { 'light.kitchen': { entity_id: 'light.kitchen', area_id: 'kitchen' } },
+    } as unknown as HomeAssistantExt);
+    expect(stub).toEqual({ area: 'kitchen' });
   });
 
   test('verify default alignment', () => {
@@ -335,4 +357,51 @@ describe('Vefify computeStateValue', () => {
     );
     expect(value).toBe(params.expected);
   });
+});
+
+describe('automatic area content', () => {
+  test.each([undefined, 'My custom title'])(
+    'switches area content while preserving custom title %s',
+    async (customTitle) => {
+      const card = new MinimalisticAreaCard();
+      card.hass = {
+        connected: true,
+        areas: {
+          kitchen: { area_id: 'kitchen', name: 'Kitchen' },
+          office: { area_id: 'office', name: 'Office' },
+        },
+        devices: {},
+        entities: {
+          'light.kitchen': { entity_id: 'light.kitchen', area_id: 'kitchen' },
+          'light.office': { entity_id: 'light.office', area_id: 'office' },
+        },
+        states: {
+          'light.kitchen': { entity_id: 'light.kitchen', state: 'off', attributes: { friendly_name: 'Kitchen light' } },
+          'light.office': { entity_id: 'light.office', state: 'off', attributes: { friendly_name: 'Office light' } },
+        },
+        locale: { language: 'en', number_format: NumberFormat.none, time_format: TimeFormat.language },
+        localize: (key: string) => key,
+      } as unknown as HomeAssistantExt;
+      const config = {
+        type: 'custom:better-minimalistic-area-card',
+        area: 'kitchen',
+        ...(customTitle ? { title: customTitle } : {}),
+      };
+      card.setConfig(config);
+      document.body.appendChild(card);
+      try {
+        await card.updateComplete;
+        expect(card.shadowRoot!.querySelector('.title')!.textContent).toBe(customTitle || 'Kitchen');
+        expect(card.shadowRoot!.querySelector('.light_kitchen')).not.toBeNull();
+        card.setConfig({ ...config, area: 'office' });
+        await card.updateComplete;
+        expect(card.shadowRoot!.querySelector('.title')!.textContent).toBe(customTitle || 'Office');
+        expect(card.shadowRoot!.querySelector('.light_office')).not.toBeNull();
+        expect(card.shadowRoot!.querySelector('.light_kitchen')).toBeNull();
+        expect(config).not.toHaveProperty('entities');
+      } finally {
+        card.remove();
+      }
+    },
+  );
 });

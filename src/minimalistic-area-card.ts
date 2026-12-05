@@ -9,7 +9,6 @@ import {
   hasAction,
   hasConfigOrEntityChanged,
   LovelaceCard,
-  NavigateActionConfig,
   NumberFormat,
   numberFormatToLocale,
   round,
@@ -19,7 +18,6 @@ import { classMap } from 'lit/directives/class-map.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { styleMap } from 'lit-html/directives/style-map.js';
 import { actionHandler } from './action-handler-directive';
-import { findEntities } from './find-entities';
 import {
   Alignment,
   AlignmentConfig,
@@ -229,7 +227,8 @@ export class MinimalisticAreaCard extends LitElement implements LovelaceCard {
   }
 
   public static async getConfigElement() {
-    await import('./editor');
+    const { loadEditorComponents } = await import('./editor');
+    await loadEditorComponents();
     return document.createElement('better-minimalistic-area-card-editor');
   }
 
@@ -278,14 +277,19 @@ export class MinimalisticAreaCard extends LitElement implements LovelaceCard {
     return size;
   }
 
-  public getLayoutOptions(): LovelaceCardGridOptions {
-    const size = this.getCardSize();
+  public getGridOptions(): LovelaceCardGridOptions {
+    const compact = this.config?.compact !== false;
     return {
-      rows: size,
-      columns: 1,
-      min_rows: 1,
-      min_columns: 1,
-    } as LovelaceCardGridOptions;
+      rows: compact ? 'auto' : 3,
+      columns: 6,
+      min_rows: compact ? 1 : 2,
+      min_columns: 3,
+    };
+  }
+
+  /** @deprecated Home Assistant uses getGridOptions() for Sections. */
+  public getLayoutOptions(): LovelaceCardGridOptions {
+    return this.getGridOptions();
   }
 
   protected render() {
@@ -305,6 +309,7 @@ export class MinimalisticAreaCard extends LitElement implements LovelaceCard {
 
     return html`
       <ha-card
+        class=${classMap({ compact: this.config.compact !== false })}
         @action=${this._handleThisAction}
         style=${styleMap(style)}
         .actionHandler=${actionHandler({
@@ -366,7 +371,7 @@ export class MinimalisticAreaCard extends LitElement implements LovelaceCard {
     return html`
       <div class="card-header align-${this.config.align?.title?.toLocaleLowerCase()}">
         ${this.config.align?.title_entities == Alignment.left ? entitites : ''} ${this.renderAreaIcon(this.config)}
-        <span class="title">${this.config.title}</span>
+        <span class="title">${this.config.title ?? this.area?.name}</span>
         ${this.config.align?.title_entities != Alignment.left ? entitites : ''}
       </div>
     `;
@@ -462,6 +467,7 @@ export class MinimalisticAreaCard extends LitElement implements LovelaceCard {
     return html`
       <div class="wrapper ${entityConf.entity.replace('.', '_')}">
         <ha-icon-button
+          .label=${title}
           @action=${this._handleEntityAction}
           .actionHandler=${actionHandler({
             hasHold: hasAction(entityConf.hold_action),
@@ -687,43 +693,11 @@ export class MinimalisticAreaCard extends LitElement implements LovelaceCard {
     return { entity: name } as ExtendedEntityConfig;
   }
 
-  public static getStubConfig(hass: HomeAssistantExt, input_entities: string[], input_entitiesFallback: string[]) {
-    const entities = input_entities.map((x) => MinimalisticAreaCard._mapEntityNameToEntityConfig(x));
-    const entitiesFallback = input_entitiesFallback.map((x) => MinimalisticAreaCard._mapEntityNameToEntityConfig(x));
-
-    const area = hass.areas && hass.areas[Object.keys(hass.areas)[0]];
-    const areaEntities = MinimalisticAreaCard.findAreaEntities(hass, area.area_id);
-
-    const lights = findEntities(hass, 2, areaEntities?.length ? areaEntities : entities, entitiesFallback, ['light']);
-    const switches = findEntities(hass, 2, areaEntities?.length ? areaEntities : entities, entitiesFallback, [
-      'switch',
-    ]);
-
-    const sensors = findEntities(hass, 2, areaEntities?.length ? areaEntities : entities, entitiesFallback, ['sensor']);
-    const binary_sensors = findEntities(hass, 2, areaEntities?.length ? areaEntities : entities, entitiesFallback, [
-      'binary_sensor',
-    ]);
-
-    const obj = {
-      title: 'Kitchen',
-      image: 'https://demo.home-assistant.io/stub_config/kitchen.png',
-      area: '',
-      hide_unavailable: false,
-      tap_action: {
-        action: 'navigate',
-        navigation_path: '/lovelace-kitchen',
-      },
-      entities: [...lights, ...switches, ...sensors, ...binary_sensors],
-    } as MinimalisticAreaCardConfig;
-    if (area) {
-      obj.area = area.area_id;
-      obj.title = area.name;
-      (obj.tap_action as NavigateActionConfig).navigation_path = '/config/areas/area/' + area.area_id;
-      delete obj.image;
-    } else {
-      delete obj.area;
-    }
-    return obj;
+  public static getStubConfig(hass: HomeAssistantExt): Pick<MinimalisticAreaCardConfig, 'area'> {
+    const area = Object.values(hass.areas || {})[0];
+    // Keep inherited values out of the saved configuration. The selected area's
+    // name, picture and entities are resolved at render time, not copied here.
+    return area ? { area: area.area_id } : {};
   }
 
   public static get styles(): CSSResultGroup {
@@ -731,10 +705,30 @@ export class MinimalisticAreaCard extends LitElement implements LovelaceCard {
       * {
         box-sizing: border-box;
       }
+      :host {
+        display: block;
+        height: 100%;
+        min-width: 0;
+        min-height: 0;
+      }
       ha-card {
         position: relative;
-        min-height: 48px;
+        min-height: 112px;
         height: 100%;
+      }
+      ha-card.compact {
+        min-height: 48px;
+      }
+      .compact .box .card-header {
+        padding-block: 6px;
+      }
+      .compact .box .buttons {
+        margin-top: 0;
+        padding-block: 2px 6px;
+      }
+      .compact .box .buttons ha-icon-button {
+        --ha-icon-button-size: var(--ha-better-minimalistic-area-card-buttons-button-size, 40px);
+        --mdc-icon-button-size: var(--ha-better-minimalistic-area-card-buttons-button-size, 40px);
       }
 
       img {
@@ -771,6 +765,7 @@ export class MinimalisticAreaCard extends LitElement implements LovelaceCard {
       }
 
       .box {
+        position: relative;
         background-color: var(--ha-better-minimalistic-area-card-background-color, transparent);
         color: var(--ha-better-minimalistic-area-card-color, var(--primary-text-color, black));
         display: flex;
@@ -783,27 +778,34 @@ export class MinimalisticAreaCard extends LitElement implements LovelaceCard {
         padding: 0;
         font-size: 14px;
         border-radius: var(--ha-card-border-radius, 12px);
-        z-index: -1;
+        z-index: 1;
+        min-height: 0;
+        overflow: auto;
       }
 
       .box .card-header {
-        padding: 10px 15px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
         font-weight: bold;
         font-size: 1.2em;
         z-index: 1;
       }
 
       .box .sensors {
-        margin-top: -8px;
-        margin-bottom: -8px;
-        vertical-align: middle;
+        flex-shrink: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 8px;
         min-height: var(--minimalistic-area-card-sensors-min-height, 10px);
         color: var(
           --ha-better-minimalistic-area-card-sensors-color,
           var(--ha-better-minimalistic-area-card-color, var(--secondary-text-color, black))
         );
-        margin-left: 5px;
-        margin-right: 5px;
+        padding: 0 8px 4px;
         font-size: 0.9em;
         z-index: 1;
       }
@@ -813,11 +815,12 @@ export class MinimalisticAreaCard extends LitElement implements LovelaceCard {
           --ha-better-minimalistic-area-card-buttons-color,
           var(--ha-better-minimalistic-area-card-color, var(--secondary-text-color, black))
         );
-        padding: 0px;
-        margin-top: -20px;
-        margin-right: -20px;
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
         font-size: 0.9em;
-        line-height: 13px;
+        min-width: 0;
       }
 
       .pointer {
@@ -825,56 +828,66 @@ export class MinimalisticAreaCard extends LitElement implements LovelaceCard {
       }
 
       .box .buttons {
-        display: block;
+        flex-shrink: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
         color: var(
           --ha-better-minimalistic-area-card-buttons-color,
           var(--ha-better-minimalistic-area-card-color, var(--secondary-text-color, black))
         );
-        padding-bottom: 10px;
+        padding: 4px 8px 8px;
         width: 100%;
         margin-top: auto;
         z-index: 1;
       }
 
-      .title-entities-left {
-        float: left;
+      .title {
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
       }
-
-      .title-entities-right {
-        float: right;
+      .title-entities-center {
+        justify-content: center;
       }
 
       .align-left {
         text-align: left;
+        justify-content: flex-start;
       }
 
       .align-right {
         text-align: right;
+        justify-content: flex-end;
       }
 
       .align-center {
         text-align: center;
+        justify-content: center;
       }
 
       .box .sensors ha-icon-button {
         --mdc-icon-size: var(--ha-better-minimalistic-area-card-sensors-icon-size, 18px);
         --mdc-icon-button-size: var(--ha-better-minimalistic-area-card-sensors-button-size, 32px);
+        --ha-icon-size: var(--ha-better-minimalistic-area-card-sensors-icon-size, 18px);
+        --ha-icon-button-size: var(--ha-better-minimalistic-area-card-sensors-button-size, 32px);
       }
 
       .box .buttons ha-icon-button {
         --mdc-icon-size: var(--ha-better-minimalistic-area-card-buttons-icon-size, 24px);
         --mdc-icon-button-size: var(--ha-better-minimalistic-area-card-buttons-button-size, 48px);
-        margin-left: -8px;
-        margin-right: -6px;
+        --ha-icon-size: var(--ha-better-minimalistic-area-card-buttons-icon-size, 24px);
+        --ha-icon-button-size: var(--ha-better-minimalistic-area-card-buttons-button-size, 48px);
       }
 
       .box .wrapper {
-        display: inline-block;
-        vertical-align: middle;
-        margin-bottom: -8px;
+        display: inline-flex;
+        align-items: center;
+        flex: 0 0 auto;
       }
       .box .sensors .wrapper {
-        margin: -8px;
+        gap: 4px;
       }
 
       .box .sensors ha-icon-button,
@@ -883,8 +896,6 @@ export class MinimalisticAreaCard extends LitElement implements LovelaceCard {
           --ha-better-minimalistic-area-card-sensors-color,
           var(--ha-better-minimalistic-area-card-color, var(--secondary-text-color, #a9a9a9))
         );
-        line-height: 0px;
-        margin-right: -5px;
       }
       .box .buttons ha-icon-button,
       .box .buttons state-badge {
@@ -915,12 +926,8 @@ export class MinimalisticAreaCard extends LitElement implements LovelaceCard {
         filter: drop-shadow(1px 1px 2px var(--ha-better-minimalistic-area-card-shadow-color, gray));
       }
 
-      .box .sensors .wrapper > * {
-        display: inline-block;
-        vertical-align: middle;
-      }
       .box .sensors .state {
-        margin-left: -9px;
+        overflow-wrap: anywhere;
       }
 
       .box .wrapper hui-warning-element {
@@ -954,4 +961,5 @@ declare global {
   name: 'Better minimalistic area card',
   preview: true,
   description: 'Better Minimalistic Area Card',
+  documentationURL: 'https://github.com/LesTR/homeassistant-minimalistic-area-card',
 });

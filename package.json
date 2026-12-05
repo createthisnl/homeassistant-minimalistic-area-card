@@ -61,11 +61,25 @@
   },
   "scripts": {
     "start": "rollup -c rollup.config.dev.mjs --watch",
-    "build": "yarn run lint && yarn run test && yarn run rollup",
-    "prettier-check": "yarn prettier . --check",
-    "lint": "yarn run prettier-check && eslint src/*.ts",
+    "build": "npm run check && npm run rollup",
+    "prettier-check": "prettier . --check",
+    "lint": "npm run prettier-check && eslint \"src/**/*.ts\"",
     "test": "jest --silent",
     "coverage": "jest --coverage",
-    "rollup": "rollup -c"
+    "rollup": "rollup -c",
+    "check": "npm run lint && npm run typecheck && npm test -- --runInBand",
+    "typecheck": "tsc --noEmit",
+    "dev:up": "node scripts/dev.mjs up",
+    "dev:down": "node scripts/dev.mjs down",
+    "dev:status": "node scripts/dev.mjs status",
+    "dev:config": "node scripts/dev.mjs config",
+    "dev:logs": "node scripts/dev.mjs logs",
+    "dev:check": "node scripts/dev.mjs check",
+    "dev:build": "node scripts/dev.mjs build",
+    "dev:restart": "node scripts/dev.mjs restart"
+  },
+  "packageManager": "yarn@1.22.22",
+  "engines": {
+    "node": ">=24"
   }
 }

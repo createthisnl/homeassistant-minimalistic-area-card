@@ -3,20 +3,17 @@
   "tasks": [
     {
       "type": "npm",
-      "script": "start",
-      "problemMatcher": [
-        {
-          "base": "$tsc-watch",
-          "background": {
-            "activeOnStart": true,
-            "beginsPattern": ".*bundles.*",
-            "endsPattern": ".*created dist in.*"
-          }
-        }
-      ],
-      "group": "build",
-      "isBackground": true,
-      "label": "start"
+      "script": "check",
+      "label": "Check card",
+      "problemMatcher": ["$tsc"],
+      "group": "test"
+    },
+    {
+      "type": "npm",
+      "script": "build",
+      "label": "Build production bundle",
+      "problemMatcher": ["$tsc"],
+      "group": "build"
     }
   ]
 }

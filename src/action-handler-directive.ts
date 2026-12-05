@@ -13,6 +13,7 @@ interface ActionHandlerInterface extends HTMLElement {
 }
 interface ActionHandlerElement extends HTMLElement {
   actionHandler?: boolean;
+  actionHandlerOptions?: ActionHandlerOptions;
 }
 
 declare global {
@@ -64,7 +65,8 @@ class ActionHandler extends HTMLElement implements ActionHandlerInterface {
     });
   }
 
-  public bind(element: ActionHandlerElement, options): void {
+  public bind(element: ActionHandlerElement, options: ActionHandlerOptions = {}): void {
+    element.actionHandlerOptions = options;
     if (element.actionHandler) {
       return;
     }
@@ -96,6 +98,7 @@ class ActionHandler extends HTMLElement implements ActionHandlerInterface {
       }
 
       this.timer = window.setTimeout(() => {
+        if (!element.actionHandlerOptions?.hasHold) return;
         this.startAnimation(x, y);
         this.held = true;
       }, this.holdTime);
@@ -114,7 +117,7 @@ class ActionHandler extends HTMLElement implements ActionHandlerInterface {
       this.timer = undefined;
       if (this.held) {
         fireEvent(element, 'action', { action: 'hold' }, { bubbles: false });
-      } else if (options.hasDoubleClick) {
+      } else if (element.actionHandlerOptions?.hasDoubleClick) {
         if ((ev.type === 'click' && (ev as MouseEvent).detail < 2) || !this.dblClickTimeout) {
           this.dblClickTimeout = window.setTimeout(() => {
             this.dblClickTimeout = undefined;
